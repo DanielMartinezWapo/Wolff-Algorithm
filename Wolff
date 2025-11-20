@@ -1,0 +1,111 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.signal import find_peaks
+from scipy.optimize import curve_fit
+
+# Function to initialize a square lattice with random spins (+1 or -1)
+def initialize_lattice(N):
+    lattice = np.random.choice([-1, 1], size=(N, N))
+    return lattice
+
+# Function to calculate the energy of a spin and its neighbor
+def calculate_local_energy(lattice, i, j):
+    N = lattice.shape[0]
+    spin = lattice[i, j]
+    neighbor_sum = (
+        lattice[(i - 1) % N, j] +
+        lattice[(i + 1) % N, j] +
+        lattice[i, (j - 1) % N] +
+        lattice[i, (j + 1) % N]
+    )
+    energy = -spin * neighbor_sum
+    return energy
+
+# Wolff algorithm for the Ising model
+def perform_wolff_step(lattice, beta):
+    N = lattice.shape[0]
+    i, j = np.random.randint(N, size=2)
+    cluster = set([(i, j)])
+    spin_to_flip = lattice[i, j]
+    stack = [(i, j)]
+
+    while stack:
+        i, j = stack.pop()
+        neighbors = [((i - 1) % N, j), ((i + 1) % N, j), (i, (j - 1) % N), (i, (j + 1) % N)]
+
+        for neighbor in neighbors:
+            if lattice[neighbor] == spin_to_flip and neighbor not in cluster:
+                if np.random.rand() < (1 - np.exp(-2 * beta)):
+                    cluster.add(neighbor)
+                    stack.append(neighbor)
+
+    for i, j in cluster:
+        lattice[i, j] *= -1
+
+# Function to calculate the total energy of the lattice
+def calculate_total_energy(lattice):
+    N = lattice.shape[0]
+    total_energy = 0
+    for i in range(N):
+        for j in range(N):
+            total_energy += calculate_local_energy(lattice, i, j)
+    return total_energy / 2
+
+# Function to calculate the total magnetization of the lattice
+def calculate_total_magnetization(lattice):
+    return np.sum(lattice)
+
+# Function to perform a Monte Carlo simulation at a given temperature
+def monte_carlo_simulation(lattice, num_steps, beta):
+    energy_values = []
+    magnetization_values = []
+    for step in range(num_steps):
+        perform_wolff_step(lattice, beta)
+        energy = calculate_total_energy(lattice)
+        magnetization = calculate_total_magnetization(lattice)
+        energy_values.append(energy)
+        magnetization_values.append(magnetization)
+    return energy_values, magnetization_values
+
+# Simulation parameters
+N = 10  # Lattice size (change as desired)
+num_steps = 1000  # Number of Monte Carlo steps
+num_samples = 100  # Number of samples for calculating averages
+temperatures = np.linspace(1, 4, num_samples)
+energies = np.zeros(num_samples)
+magnetizations = np.zeros(num_samples)
+heat_capacity = np.zeros(num_samples)
+
+for idx, temperature in enumerate(temperatures):
+    lattice = initialize_lattice(N)
+    beta = 1 / temperature
+    energy_values, magnetization_values = monte_carlo_simulation(lattice, num_steps, beta)
+    
+    energies[idx] = np.mean(energy_values)
+    magnetizations[idx] = np.mean(magnetization_values)
+    heat_capacity[idx] = np.var(energy_values) / (temperature ** 2)
+
+# Plot energy as a function of temperature
+plt.figure(figsize=(12, 4))
+plt.subplot(131)
+plt.plot(temperatures, energies, marker='o', linestyle='-')
+plt.xlabel('Temperature')
+plt.ylabel('Energy')
+plt.title('Energy vs. Temperature')
+
+# Plot magnetization as a function of temperature
+plt.subplot(132)
+plt.plot(temperatures, magnetizations, marker='o', linestyle='-')
+plt.xlabel('Temperature')
+plt.ylabel('Magnetization')
+plt.title('Magnetization vs. Temperature')
+
+# Plot heat capacity as a function of temperature
+plt.subplot(133)
+plt.plot(temperatures, heat_capacity, marker='o', linestyle='-')
+plt.xlabel('Temperature')
+plt.ylabel('Heat Capacity')
+plt.title('Heat Capacity vs. Temperature')
+
+plt.tight_layout()
+plt.show()
